@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>空气质量管理</title>
+    <link rel="stylesheet" href="./style.css">
+    <script type="module" src="./app.js"></script>
+  </head>
+  <body>
+    <main>
+      <header class="page-header">
+        <h1>空气质量管理</h1>
+      </header>
+
+      <nav class="navigation" aria-label="空气质量管理">
+        <a href="#history" aria-current="page">查询历史</a>
+        <a href="#subscriptions">活跃订阅</a>
+        <a href="#settings">设置</a>
+      </nav>
+      <p id="startup-status" role="status">正在连接 AstrBot…</p>
+
+      <section id="history" class="panel" aria-labelledby="history-heading" hidden>
+        <div id="target-view">
+          <div class="section-header">
+            <h2 id="history-heading">查询历史</h2>
+            <button id="refresh-history" type="button">刷新</button>
+          </div>
+          <p id="target-status" class="status" role="status"></p>
+          <ul id="targets" class="list"></ul>
+        </div>
+
+        <div id="record-view" hidden>
+          <button id="back-to-targets" class="back" type="button">← 返回查询历史</button>
+          <h2 id="record-heading" tabindex="-1"></h2>
+          <p id="record-status" class="status" role="status"></p>
+          <ul id="records" class="list"></ul>
+          <button id="more-records" class="more" type="button" hidden>加载更早记录</button>
+        </div>
+
+        <div id="detail-view" hidden>
+          <button id="back-to-records" class="back" type="button">← 返回记录列表</button>
+          <h2 id="detail-heading" tabindex="-1">响应内容</h2>
+          <p id="detail-meta" class="muted"></p>
+          <p id="detail-status" class="status" role="status"></p>
+          <pre id="response" aria-label="WAQI 完整响应" tabindex="0" hidden></pre>
+        </div>
+      </section>
+
+      <section id="subscriptions" class="panel" aria-labelledby="subscriptions-heading" hidden>
+        <div class="section-header">
+          <h2 id="subscriptions-heading">活跃订阅</h2>
+          <button id="refresh-subscriptions" type="button">刷新</button>
+        </div>
+        <p id="subscription-status" class="status" role="status"></p>
+        <div id="subscription-table" class="table-scroll" hidden>
+          <table aria-label="活跃订阅">
+            <thead>
+              <tr>
+                <th scope="col">订阅目标</th>
+                <th scope="col">会话</th>
+                <th scope="col">订阅时间</th>
+                <th scope="col">操作</th>
+              </tr>
+            </thead>
+            <tbody id="subscription-rows"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <section id="settings" class="panel" aria-labelledby="settings-heading" hidden>
+        <h2 id="settings-heading">设置</h2>
+        <form id="settings-form">
+          <label for="api-key">WAQI API Key</label>
+          <p id="key-state" class="muted">正在读取配置…</p>
+          <div class="field-row">
+            <input id="api-key" type="password" autocomplete="new-password"
+                   spellcheck="false" aria-describedby="key-state" disabled>
+          </div>
+          <div class="settings-field">
+            <label for="aqi-change-threshold">AQI 推送阈值</label>
+            <p id="threshold-hint" class="muted">变化幅度超过此值才推送，默认 10。</p>
+            <div class="field-row">
+              <input id="aqi-change-threshold" type="number" min="0" step="1"
+                     aria-describedby="threshold-hint" required disabled>
+              <button id="save-settings" class="primary" type="submit" disabled>保存</button>
+            </div>
+          </div>
+          <p id="settings-status" class="status" role="status"></p>
+        </form>
+      </section>
+    </main>
+
+    <dialog id="cancel-dialog" aria-labelledby="cancel-heading" aria-describedby="cancel-details">
+      <form method="dialog">
+        <h2 id="cancel-heading">取消订阅</h2>
+        <p id="cancel-details"></p>
+        <div class="dialog-actions">
+          <button value="keep" autofocus>保留订阅</button>
+          <button class="danger" value="remove">确认取消</button>
+        </div>
+      </form>
+    </dialog>
+  </body>
+</html>

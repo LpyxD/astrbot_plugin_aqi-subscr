@@ -1,0 +1,144 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Air Quality</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      color: #182c30;
+      background: #f4f8f6;
+      font: 17px/1.45 "Noto Sans", "Noto Sans CJK SC", "Microsoft YaHei", sans-serif;
+    }
+    main {
+      max-width: 720px;
+      margin: 0 auto;
+      padding: 30px 32px 24px;
+      background: #fff;
+    }
+    header p, .eyebrow {
+      margin: 0;
+      color: #48615e;
+      font-size: 15px;
+      font-weight: 600;
+    }
+    h1 {
+      margin: 2px 0 18px;
+      font-size: 34px;
+      line-height: 1.2;
+      overflow-wrap: anywhere;
+    }
+    .reading {
+      display: grid;
+      grid-template-columns: auto 1fr;
+      align-items: center;
+      gap: 20px;
+      padding: 16px 18px;
+      border-radius: 12px;
+      border-left: 8px solid var(--aqi-color);
+      background: #f0f5f3;
+    }
+    .aqi {
+      min-width: 88px;
+      text-align: center;
+      font-weight: 700;
+      font-size: 44px;
+      line-height: 1.1;
+      font-variant-numeric: tabular-nums;
+    }
+    .aqi span { display: block; }
+    .level { font-size: 22px; font-weight: 700; }
+    .meta { color: #48615e; font-size: 15px; }
+    table { width: 100%; margin-top: 22px; border-collapse: collapse; }
+    th, td { padding: 10px 0; text-align: left; }
+    thead th { font-size: 14px; color: #48615e; vertical-align: top; }
+    tbody tr { border-top: 1px solid #e2e9e6; }
+    tbody th { width: 20%; }
+    .value { width: 23%; font-variant-numeric: tabular-nums; }
+    .axis { display: flex; justify-content: space-between; font-weight: 400; }
+    .plot {
+      position: relative;
+      overflow: hidden;
+      height: 22px;
+      border-bottom: 1px solid #a7bcb5;
+      background: repeating-linear-gradient(
+        to right, #e2e9e6 0 1px, transparent 1px 25%
+      );
+    }
+    .plot i {
+      position: absolute;
+      bottom: 0;
+      width: 3px;
+      min-height: 1px;
+      background: #287761;
+      border-radius: 2px 2px 0 0;
+    }
+    footer {
+      margin-top: 18px;
+      padding-top: 12px;
+      border-top: 1px solid #e2e9e6;
+      color: #48615e;
+      font-size: 13px;
+      overflow-wrap: anywhere;
+    }
+    footer ul { margin: 5px 0 0; padding-left: 18px; }
+    footer li + li { margin-top: 2px; }
+  </style>
+</head>
+<body>
+  <main>
+    <header>
+      <p>Air Quality</p>
+      <h1>{{ station_name | e }}</h1>
+    </header>
+    <section class="reading" style="--aqi-color: {{ color | e }}">
+      <div class="aqi"><span class="eyebrow">AQI</span>{{ aqi | e }}</div>
+      <div>
+        <div class="level">{{ level | e }}</div>
+        <div class="meta">Observed {{ updated | e }}</div>
+        {% if dominant %}<div class="meta">Dominant pollutant · {{ dominant | e }}</div>{% endif %}
+      </div>
+    </section>
+    <table>
+      <thead>
+        <tr>
+          <th>Pollutant</th>
+          <th>AQI sub-index</th>
+          <th>
+            24-hour trend
+            <div class="axis"><span>24 hours ago</span><span>Now</span></div>
+          </th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for item in pollutants %}
+        <tr>
+          <th scope="row">{{ item.label | e }}</th>
+          <td class="value">{{ item.value | e }}</td>
+          <td>
+            {% if item.trend %}
+            <div class="plot">
+              {% for sample in item.trend %}
+              <i style="left: clamp(0px, {{ sample.left }}%, calc(100% - 3px)); height: {{ sample.height }}%"></i>
+              {% endfor %}
+            </div>
+            {% endif %}
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    {% if attributions %}
+    <footer>
+      <strong>Sources</strong>
+      <ul>
+        {% for source in attributions %}
+        <li>{{ source | e }}</li>
+        {% endfor %}
+      </ul>
+    </footer>
+    {% endif %}
+  </main>
+</body>
+</html>

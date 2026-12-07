@@ -1,0 +1,32 @@
+{
+  "api_key": {
+    "type": "string",
+    "description": "WAQI API Key",
+    "hint": "在 WAQI Data Platform 申请的 API Token",
+    "default": "",
+    "secret": true
+  },
+  "poll_interval_minutes": {
+    "type": "int",
+    "description": "订阅轮询间隔（分钟）",
+    "hint": "每隔此时间查询订阅站点",
+    "default": 15,
+    "min": 1,
+    "max": 1440
+  },
+  "aqi_change_threshold": {
+    "type": "int",
+    "description": "AQI 推送阈值",
+    "hint": "新观测的 AQI 与上一条观测相比，变化幅度超过此值时才推送",
+    "default": 10,
+    "min": 0
+  },
+  "history_retention_days": {
+    "type": "int",
+    "description": "历史记录保留天数",
+    "hint": "超期的压缩 API 响应记录会自动清理",
+    "default": 7,
+    "min": 1,
+    "max": 365
+  }
+}
