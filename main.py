@@ -23,8 +23,8 @@ from astrbot.api.web import error_response, json_response, request
 from astrbot.core.utils.t2i.network_strategy import ASTRBOT_T2I_DEFAULT_ENDPOINT
 
 API_BASE_URL = "https://api.waqi.info"
-PLUGIN_NAME = "astrbot_plugin_aqi_subscr"
-DATA_DIRECTORY_NAME = "astrbot_plugin_iqair-subscr"
+PLUGIN_NAME = "astrbot_plugin_aqi-subscr"
+DATA_DIRECTORY_NAME = "astrbot_plugin_aqi-subscr"
 HISTORY_PAGE_SIZE = 50
 DEFAULT_AQI_CHANGE_THRESHOLD = 10
 MAX_AQI_CHANGE_THRESHOLD = 2**53 - 1
@@ -290,7 +290,9 @@ class IQAirSubscriptionPlugin(Star):
             yield self._plain_reply(event, f"WAQI 查询失败：{exc}")
             return
         try:
-            await asyncio.to_thread(self._save_query, kind, target, response)
+            await asyncio.to_thread(
+                self._save_query, kind, target, response, event.message_str
+            )
         except sqlite3.Error:
             logger.exception("写入 WAQI 查询记录失败")
         if kind in {"search", "map", "geo"}:
@@ -628,8 +630,11 @@ class IQAirSubscriptionPlugin(Star):
         current_aqi: float,
     ) -> str:
         change = "改善" if current_aqi < previous_aqi else "恶化"
-        summary = cls._format_feed_summary(cls._feed_details(payload, target))
-        return f"空气质量{change}（AQI {previous_aqi:g} → {current_aqi:g}）\n{summary}"
+        details = cls._feed_details(payload, target)
+        return (
+            f"{details['station_name']} · 空气质量{change}（AQI "
+            f"{previous_aqi:g} → {current_aqi:g}）\nUpdated {details['updated']}"
+        )
 
     async def _query_api(self, arguments: list[str]) -> tuple[str, str, dict]:
         action = arguments[0].lower()
@@ -841,7 +846,8 @@ class IQAirSubscriptionPlugin(Star):
                     observed_at INTEGER NOT NULL,
                     response_zlib BLOB NOT NULL,
                     source TEXT NOT NULL DEFAULT 'subscription',
-                    waqi_idx INTEGER
+                    waqi_idx INTEGER,
+                    command TEXT
                 )"""
             )
             columns = {
@@ -860,6 +866,8 @@ class IQAirSubscriptionPlugin(Star):
                     "ALTER TABLE observations ADD COLUMN waqi_idx INTEGER"
                 )
                 self._backfill_waqi_indices(connection)
+            if "command" not in columns:
+                connection.execute("ALTER TABLE observations ADD COLUMN command TEXT")
             connection.execute(
                 "CREATE INDEX IF NOT EXISTS observations_time_idx "
                 "ON observations(observed_at)"
@@ -945,6 +953,33 @@ class IQAirSubscriptionPlugin(Star):
                             "无法读取订阅目标的本地化名称（%s %s）", kind, target
                         )
                 waqi_idx = self._get_waqi_idx(response)
+                if waqi_idx is None and kind == "city":
+                    candidates = connection.execute(
+                        "SELECT target, response_zlib FROM observations "
+                        "WHERE kind = 'city' AND waqi_idx IS NOT NULL "
+                        "ORDER BY observed_at DESC, id DESC"
+                    )
+                    for candidate in candidates:
+                        try:
+                            candidate_response = json.loads(
+                                zlib.decompress(candidate["response_zlib"])
+                            )
+                        except (
+                            json.JSONDecodeError,
+                            TypeError,
+                            UnicodeError,
+                            zlib.error,
+                        ):
+                            continue
+                        candidate_name = self._localized_target_name(
+                            candidate_response, str(candidate["target"])
+                        )
+                        candidate_idx = self._get_waqi_idx(candidate_response)
+                        if candidate_name == target and candidate_idx is not None:
+                            response = candidate_response
+                            waqi_idx = candidate_idx
+                            break
+
                 fallback_name = target if kind == "city" else "未知站点"
                 display_name = self._localized_target_name(response, fallback_name)
                 items.append(
@@ -1044,7 +1079,8 @@ class IQAirSubscriptionPlugin(Star):
                                   ORDER BY observed_at DESC, id DESC) AS row_number
                        FROM history
                    )
-                   SELECT grouped.kind, grouped.target, grouped.count, observations.response_zlib
+                   SELECT grouped.kind, grouped.target, grouped.count,
+                          observations.kind AS display_kind, observations.response_zlib
                    FROM grouped JOIN observations USING (id)
                    WHERE grouped.row_number = 1
                    ORDER BY grouped.observed_at DESC, grouped.kind, grouped.target""",
@@ -1095,7 +1131,7 @@ class IQAirSubscriptionPlugin(Star):
         cutoff = int(time.time()) - retention_days * 24 * 60 * 60
         with self._connect_database() as connection:
             row = connection.execute(
-                "SELECT id, kind, target, observed_at, source, response_zlib "
+                "SELECT id, kind, target, observed_at, source, command, response_zlib "
                 "FROM observations WHERE id = ? AND observed_at >= ?",
                 (record_id, cutoff),
             ).fetchone()
@@ -1114,10 +1150,10 @@ class IQAirSubscriptionPlugin(Star):
         )
         return record
 
-    def _save_query(self, kind: str, target: str, response: dict) -> None:
+    def _save_query(self, kind: str, target: str, response: dict, command: str) -> None:
         with self._connect_database() as connection:
             self._insert_observation(
-                connection, kind, target, int(time.time()), response, "query"
+                connection, kind, target, int(time.time()), response, "query", command
             )
 
     def _pollutant_trends(self, waqi_idx: int, end: float) -> dict[str, list[dict]]:
@@ -1171,12 +1207,13 @@ class IQAirSubscriptionPlugin(Star):
         observed_at: int,
         response: dict,
         source: str,
+        command: str | None = None,
     ) -> None:
         payload = json.dumps(response, ensure_ascii=False, separators=(",", ":"))
         connection.execute(
             "INSERT INTO observations "
-            "(kind, target, observed_at, response_zlib, source, waqi_idx) "
-            "VALUES (?, ?, ?, ?, ?, ?)",
+            "(kind, target, observed_at, response_zlib, source, waqi_idx, command) "
+            "VALUES (?, ?, ?, ?, ?, ?, ?)",
             (
                 kind,
                 target,
@@ -1184,6 +1221,7 @@ class IQAirSubscriptionPlugin(Star):
                 zlib.compress(payload.encode("utf-8")),
                 source,
                 cls._get_waqi_idx(response),
+                command,
             ),
         )
 

@@ -24,8 +24,9 @@ let currentTarget = null;
 let currentRecord = null;
 let nextCursor = null;
 
-function targetName({ kind, target, display_name }) {
-  return `${kinds[kind] ?? kind} · ${display_name || target}`;
+function targetName({ kind, display_kind, target, display_name }) {
+  const labelKind = display_kind || kind;
+  return `${kinds[labelKind] ?? labelKind} · ${display_name || target}`;
 }
 
 function sourceName(source) {
@@ -135,8 +136,9 @@ async function openRecord(record, button) {
   try {
     const item = await bridge.apiGet("history/detail", { id: record.id });
     if (currentRecord !== selection) return;
+    const command = item.command ? ` · ${item.command}` : "";
     element("detail-meta").textContent =
-      `${targetName(item)} · ${formatTime(item.observed_at)} · ${sourceName(item.source)}`;
+      `${targetName(item)} · ${formatTime(item.observed_at)} · ${sourceName(item.source)}${command}`;
     output.textContent = item.response;
     output.hidden = false;
     status("detail-status");
